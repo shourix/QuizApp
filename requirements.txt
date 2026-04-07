@@ -4,3 +4,4 @@ python-dotenv
 langchain-community
 langchain-text-splitters
 docx2txt
+PyPDF2>=3.0.0

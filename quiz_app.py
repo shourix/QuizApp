@@ -14,6 +14,7 @@ except ImportError:
 from langchain_community.document_loaders import Docx2txtLoader
 from langchain_core.documents import Document
 import anthropic
+import PyPDF2
 from dotenv import load_dotenv
 
 # --- 設定 ---
@@ -185,42 +186,61 @@ st.markdown("""
 
 # --- 関数群 ---
 
-def load_documents():
-    """dataフォルダからdocx/pdfを読み込む"""
+def load_documents(selected_files: list = None):
+    """dataフォルダからdocx/pdfを読み込む。selected_filesが指定されてればそれのみ読み込む"""
     if not os.path.exists(DATA_FOLDER):
         os.makedirs(DATA_FOLDER)
         return []
-    
+
     documents = []
-    files = [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]
-    
-    for file in files:
+
+    if selected_files:
+        files_to_load = selected_files
+    else:
+        files_to_load = [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]
+
+    for file in files_to_load:
         file_path = os.path.join(DATA_FOLDER, file)
         try:
             if file.endswith('.docx'):
                 loader = Docx2txtLoader(file_path)
                 docs = loader.load()
                 documents.extend(docs)
+
+            elif file.endswith('.pdf'):
+                try:
+                    with open(file_path, 'rb') as pdf_file:
+                        pdf_reader = PyPDF2.PdfReader(pdf_file)
+                        pdf_text = ""
+                        for page_num in range(len(pdf_reader.pages)):
+                            page = pdf_reader.pages[page_num]
+                            pdf_text += page.extract_text()
+
+                        doc = Document(page_content=pdf_text, metadata={"source": file})
+                        documents.append(doc)
+                except Exception as pdf_error:
+                    st.error(f"PDF読み込みエラー: {file} - {pdf_error}")
+
         except Exception as e:
             st.error(f"読み込みエラー: {file} - {e}")
-    
+
     return documents
 
 
-def get_document_text():
+def get_document_text(selected_files: list = None):
     """全ドキュメントのテキストを結合して返す"""
-    docs = load_documents()
+    docs = load_documents(selected_files)
     if not docs:
         return ""
-    
+
     # テキスト分割
     splitter = RecursiveCharacterTextSplitter(chunk_size=2000, chunk_overlap=200)
     splits = splitter.split_documents(docs)
-    
+
     # 全テキストを結合（上限あり）
     full_text = "\n\n".join([d.page_content for d in splits])
-    # Geminiのコンテキスト上限を考慮して最大15000字
-    return full_text[:15000]
+    # Claudeの200Kトークン対応。最大200,000文字
+    return full_text[:200000]
 
 
 def generate_quiz_with_claude(doc_text: str, num_questions: int, question_type: str) -> list:
@@ -277,6 +297,7 @@ def init_session():
         "quiz_started": False,
         "quiz_finished": False,
         "generating": False,
+        "selected_files": [],
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -288,7 +309,7 @@ init_session()
 # --- サイドバー ---
 with st.sidebar:
     st.markdown("### 📁 手順書ファイル")
-    
+
     # ファイルアップロード
     uploaded = st.file_uploader(
         "手順書をアップロード",
@@ -296,7 +317,7 @@ with st.sidebar:
         accept_multiple_files=True,
         help="docx または PDF形式"
     )
-    
+
     if uploaded:
         if not os.path.exists(DATA_FOLDER):
             os.makedirs(DATA_FOLDER)
@@ -305,21 +326,32 @@ with st.sidebar:
             with open(save_path, "wb") as fp:
                 fp.write(f.getbuffer())
         st.success(f"{len(uploaded)}件 保存完了")
-    
-    # 読み込み済みファイル一覧
+
+    # 読み込み済みファイル一覧と選択
     if os.path.exists(DATA_FOLDER):
-        files = [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]
-        if files:
-            st.markdown("**読み込み済みファイル:**")
-            for f in files:
-                st.markdown(f"- `{f}`")
+        available_files = [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]
+        if available_files:
+            st.markdown("**読み込むファイルを選択:**")
+            st.session_state.selected_files = st.multiselect(
+                "ファイルを選択（複数選択可）",
+                available_files,
+                default=available_files,
+                label_visibility="collapsed"
+            )
+
+            if st.session_state.selected_files:
+                st.caption(f"✅ {len(st.session_state.selected_files)}個のファイルを読み込みます")
+            else:
+                st.warning("⚠️ ファイルを選択してください")
+        else:
+            st.info("📤 ファイルをアップロードしてください")
 
     st.divider()
 
     st.markdown("### 🎯 クイズ設定")
     num_q = st.slider("問題数", 3, 15, 5)
     q_type = st.selectbox("問題形式", ["4択問題", "○×問題", "穴埋め問題"])
-    
+
     generate_btn = st.button("🚀 問題を生成する", use_container_width=True)
 
 
@@ -333,10 +365,12 @@ if generate_btn:
         st.error("⚠️ .env.local に ANTHROPIC_API_KEY が設定されていません。プロジェクトフォルダに .env.local ファイルを作成し、ANTHROPIC_API_KEY=sk-ant-... を記載してください。")
     elif not os.path.exists(DATA_FOLDER) or not [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]:
         st.error("⚠️ サイドバーから手順書ファイルをアップロードしてください")
+    elif not st.session_state.selected_files:
+        st.error("⚠️ サイドバーから読み込むファイルを選択してください")
     else:
         with st.spinner("🤖 Claudeが問題を生成中..."):
             try:
-                doc_text = get_document_text()
+                doc_text = get_document_text(st.session_state.selected_files)
                 if not doc_text:
                     st.error("ドキュメントからテキストを読み込めませんでした")
                 else:
