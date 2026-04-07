@@ -1,0 +1,6 @@
+streamlit
+anthropic
+python-dotenv
+langchain-community
+langchain-text-splitters
+docx2txt
