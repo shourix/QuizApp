@@ -28,15 +28,23 @@ cd QuizApp
 
 ### 2. パッケージをインストール
 
+以下のコマンドで必要なパッケージが一括インストールされます：
+
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-PDF を読み込むために PyPDF2 も必要です（requirements.txt に含まれていますが、うまくいかない場合は個別にインストールしてください）：
+`requirements.txt` には以下のパッケージが含まれています：
 
-```bash
-python -m pip install PyPDF2
-```
+| パッケージ | 用途 |
+|-----------|------|
+| streamlit | WebアプリのUI |
+| anthropic | Claude API との通信 |
+| python-dotenv | `.env.local` からAPIキーを読み込み |
+| langchain-community | Word文書（docx）の読み込み |
+| langchain-text-splitters | テキストの分割処理 |
+| docx2txt | docxファイルのテキスト抽出 |
+| PyPDF2 | PDFファイルのテキスト抽出 |
 
 ### 3. APIキーを設定
 
