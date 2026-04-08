@@ -292,7 +292,7 @@ def generate_quiz(doc_text: str, num_questions: int, question_type: str) -> tupl
         client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
         message = client.messages.create(
             model=ANTHROPIC_MODEL,
-            max_tokens=4096,
+            max_tokens=8192,
             messages=[{"role": "user", "content": prompt}]
         )
         text = message.content[0].text
