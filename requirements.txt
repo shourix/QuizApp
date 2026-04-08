@@ -1,4 +1,5 @@
 streamlit
+google-genai
 anthropic
 python-dotenv
 langchain-community

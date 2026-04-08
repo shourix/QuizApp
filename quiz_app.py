@@ -13,16 +13,19 @@ except ImportError:
 
 from langchain_community.document_loaders import Docx2txtLoader
 from langchain_core.documents import Document
+from google import genai
 import anthropic
 import PyPDF2
 from dotenv import load_dotenv
 
 # --- 設定 ---
 DATA_FOLDER = "./data"
-ANTHROPIC_MODEL = "claude-sonnet-4-5"
+GEMINI_MODEL = "gemini-2.5-flash"
+ANTHROPIC_MODEL = "claude-haiku-3-5"
 
 # --- .env.local からAPIキー読み込み ---
 load_dotenv(".env.local")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
 # --- 画面設定 ---
@@ -227,10 +230,17 @@ def get_document_text(selected_files: list = None):
     return full_text[:200000]
 
 
-def generate_quiz_with_claude(doc_text: str, num_questions: int, question_type: str) -> list:
-    """Claude APIを使って問題を生成する"""
-    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+def _parse_quiz_json(text: str) -> list:
+    """API応答テキストからJSONをパースする"""
+    text = text.strip()
+    text = re.sub(r'```json\s*', '', text)
+    text = re.sub(r'```\s*', '', text)
+    text = text.strip()
+    return json.loads(text)
 
+
+def _build_prompt(doc_text: str, num_questions: int, question_type: str) -> str:
+    """問題生成用プロンプトを構築する"""
     if question_type == "4択問題":
         type_instruction = """各問題は以下のJSON形式で出力してください:
 {"type": "multiple_choice", "question": "問題文", "choices": ["A. 選択肢1", "B. 選択肢2", "C. 選択肢3", "D. 選択肢4"], "correct": "A", "explanation": "解説文"}"""
@@ -241,7 +251,7 @@ def generate_quiz_with_claude(doc_text: str, num_questions: int, question_type: 
         type_instruction = """各問題は以下のJSON形式で出力してください:
 {"type": "fill_blank", "question": "問題文（重要な数値を【　　】で空欄にした文章）", "choices": ["A. 選択肢1", "B. 選択肢2", "C. 選択肢3", "D. 選択肢4"], "correct": "A", "explanation": "解説文"}"""
 
-    prompt = f"""以下の手順書・仕様書のテキストを読んで、理解度確認のための問題を{num_questions}問作成してください。
+    return f"""以下の手順書・仕様書のテキストを読んで、理解度確認のための問題を{num_questions}問作成してください。
 
 【手順書テキスト】
 {doc_text}
@@ -257,18 +267,38 @@ def generate_quiz_with_claude(doc_text: str, num_questions: int, question_type: 
 全{num_questions}問をJSON配列として出力してください。JSONのみ出力し、余分な説明は不要です。
 出力形式: [{{"type": "...", "question": "...", ...}}, ...]"""
 
-    message = client.messages.create(
-        model=ANTHROPIC_MODEL,
-        max_tokens=4096,
-        messages=[{"role": "user", "content": prompt}]
-    )
 
-    text = message.content[0].text.strip()
-    text = re.sub(r'```json\s*', '', text)
-    text = re.sub(r'```\s*', '', text)
-    text = text.strip()
+def generate_quiz(doc_text: str, num_questions: int, question_type: str) -> tuple[list, str]:
+    """Gemini APIで問題生成を試み、失敗したらClaude APIにフォールバックする。
+    Returns: (questions, used_api) where used_api is "gemini" or "claude"
+    """
+    prompt = _build_prompt(doc_text, num_questions, question_type)
 
-    return json.loads(text)
+    # 1. Gemini APIを試行
+    if GEMINI_API_KEY:
+        try:
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            response = client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt
+            )
+            text = response.text
+            return _parse_quiz_json(text), "gemini"
+        except Exception:
+            pass  # Claudeにフォールバック
+
+    # 2. Claude APIにフォールバック
+    if ANTHROPIC_API_KEY:
+        client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+        message = client.messages.create(
+            model=ANTHROPIC_MODEL,
+            max_tokens=4096,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        text = message.content[0].text
+        return _parse_quiz_json(text), "claude"
+
+    raise RuntimeError(".env.local に GEMINI_API_KEY または ANTHROPIC_API_KEY を設定してください。")
 
 
 
@@ -345,20 +375,20 @@ st.markdown('<div class="sub-title">手順書から自動生成される理解�
 
 # --- 問題生成 ---
 if generate_btn:
-    if not ANTHROPIC_API_KEY:
-        st.error("⚠️ .env.local に ANTHROPIC_API_KEY が設定されていません。プロジェクトフォルダに .env.local ファイルを作成し、ANTHROPIC_API_KEY=sk-ant-... を記載してください。")
+    if not GEMINI_API_KEY and not ANTHROPIC_API_KEY:
+        st.error("⚠️ .env.local に GEMINI_API_KEY または ANTHROPIC_API_KEY を設定してください。")
     elif not os.path.exists(DATA_FOLDER) or not [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]:
         st.error("⚠️ サイドバーから手順書ファイルをアップロードしてください")
     elif not st.session_state.selected_files:
         st.error("⚠️ サイドバーから読み込むファイルを選択してください")
     else:
-        with st.spinner("🤖 Claudeが問題を生成中..."):
+        with st.spinner("🤖 AIが問題を生成中..."):
             try:
                 doc_text = get_document_text(st.session_state.selected_files)
                 if not doc_text:
                     st.error("ドキュメントからテキストを読み込めませんでした")
                 else:
-                    questions = generate_quiz_with_claude(
+                    questions, used_api = generate_quiz(
                         doc_text, num_q, q_type
                     )
                     st.session_state.questions = questions
@@ -366,6 +396,10 @@ if generate_btn:
                     st.session_state.answers = {}
                     st.session_state.quiz_started = True
                     st.session_state.quiz_finished = False
+                    if used_api == "gemini":
+                        st.session_state.api_message = "✅ Gemini API を使用しました"
+                    else:
+                        st.session_state.api_message = "⚠️ Gemini の無料枠が終了したため Claude API を使用しました"
                     st.rerun()
             except json.JSONDecodeError as e:
                 st.error(f"問題の解析に失敗しました。もう一度試してください。({e})")
@@ -375,9 +409,12 @@ if generate_btn:
 
 # --- クイズ表示 ---
 if st.session_state.quiz_started and st.session_state.questions:
+    if st.session_state.get("api_message"):
+        st.caption(st.session_state.api_message)
+
     questions = st.session_state.questions
     total = len(questions)
-    
+
     if not st.session_state.quiz_finished:
         current = st.session_state.current_q
         
