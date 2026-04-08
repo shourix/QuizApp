@@ -36,150 +36,134 @@ st.set_page_config(
 # --- カスタムCSS ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap');
-
     html, body, [class*="css"] {
-        font-family: 'Noto Sans JP', sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
     }
 
     .stApp {
-        background: #0f1117;
-        color: #e8eaf0;
+        background: #F9F9F8;
+        color: #1A1A1A;
+    }
+
+    section[data-testid="stSidebar"] {
+        background: #F5F5F4;
     }
 
     .main-title {
-        font-family: 'Space Mono', monospace;
-        font-size: 2rem;
-        font-weight: 700;
-        color: #64ffda;
-        letter-spacing: -0.02em;
-        margin-bottom: 0.2rem;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #1A1A1A;
+        margin-bottom: 0.1rem;
     }
 
     .sub-title {
-        color: #8892b0;
-        font-size: 0.9rem;
+        color: #6B7280;
+        font-size: 0.85rem;
         margin-bottom: 2rem;
     }
 
     .question-card {
-        background: #1a1d2e;
-        border: 1px solid #2d3250;
-        border-left: 4px solid #64ffda;
+        background: #FFFFFF;
+        border: 1px solid #E5E5E5;
+        border-left: 3px solid #D97706;
         border-radius: 8px;
         padding: 1.5rem;
         margin: 1rem 0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
 
     .question-number {
-        font-family: 'Space Mono', monospace;
-        color: #64ffda;
+        color: #D97706;
         font-size: 0.75rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.05em;
         margin-bottom: 0.5rem;
     }
 
     .question-text {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: 500;
-        color: #e8eaf0;
+        color: #1A1A1A;
         line-height: 1.7;
     }
 
     .answer-correct {
-        background: #0d2818;
-        border: 1px solid #64ffda;
+        background: #F0FDF4;
+        border: 1px solid #BBF7D0;
         border-radius: 6px;
-        padding: 1rem 1.2rem;
-        color: #64ffda;
-        margin: 0.5rem 0;
+        padding: 0.8rem 1rem;
+        color: #166534;
+        margin: 0.4rem 0;
     }
 
     .answer-wrong {
-        background: #2d0d0d;
-        border: 1px solid #ff6b6b;
+        background: #FEF2F2;
+        border: 1px solid #FECACA;
         border-radius: 6px;
-        padding: 1rem 1.2rem;
-        color: #ff6b6b;
-        margin: 0.5rem 0;
+        padding: 0.8rem 1rem;
+        color: #991B1B;
+        margin: 0.4rem 0;
     }
 
     .answer-neutral {
-        background: #1a1d2e;
-        border: 1px solid #2d3250;
+        background: #F9F9F9;
+        border: 1px solid #E5E5E5;
         border-radius: 6px;
-        padding: 1rem 1.2rem;
-        color: #ccd6f6;
-        margin: 0.5rem 0;
+        padding: 0.8rem 1rem;
+        color: #374151;
+        margin: 0.4rem 0;
     }
 
     .score-display {
-        font-family: 'Space Mono', monospace;
-        font-size: 3rem;
+        font-size: 2.5rem;
         font-weight: 700;
-        color: #64ffda;
+        color: #1A1A1A;
         text-align: center;
     }
 
     .score-label {
         text-align: center;
-        color: #8892b0;
-        font-size: 0.9rem;
+        color: #6B7280;
+        font-size: 0.85rem;
     }
 
     .explanation-box {
-        background: #12151f;
-        border: 1px solid #2d3250;
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
         border-radius: 6px;
         padding: 1rem;
         margin-top: 0.8rem;
-        color: #8892b0;
+        color: #92400E;
         font-size: 0.9rem;
         line-height: 1.6;
     }
 
-    .badge {
-        display: inline-block;
-        background: #172a20;
-        color: #64ffda;
-        padding: 0.15rem 0.5rem;
-        border-radius: 4px;
-        font-size: 0.75rem;
-        font-family: 'Space Mono', monospace;
-        margin-right: 0.3rem;
-    }
-
     .stButton > button {
-        background: transparent;
-        border: 1px solid #64ffda;
-        color: #64ffda;
-        font-family: 'Space Mono', monospace;
+        background: #FFFFFF;
+        border: 1px solid #D1D5DB;
+        color: #374151;
         font-size: 0.85rem;
-        letter-spacing: 0.05em;
-        transition: all 0.2s;
+        transition: all 0.15s;
     }
 
     .stButton > button:hover {
-        background: #64ffda;
-        color: #0f1117;
+        background: #F3F4F6;
+        border-color: #9CA3AF;
+        color: #1A1A1A;
     }
 
     div[data-testid="stRadio"] label {
-        color: #ccd6f6 !important;
+        color: #1A1A1A !important;
+    }
+
+    div[data-testid="stRadio"] label:hover {
+        background: #F3F4F6;
+        border-radius: 4px;
     }
 
     .stProgress > div > div {
-        background: #64ffda;
-    }
-
-    .sidebar-section {
-        background: #1a1d2e;
-        border: 1px solid #2d3250;
-        border-radius: 6px;
-        padding: 0.8rem;
-        margin: 0.5rem 0;
+        background: #D97706;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -488,12 +472,12 @@ if st.session_state.quiz_started and st.session_state.questions:
             st.markdown('<div class="score-label">正答率</div>', unsafe_allow_html=True)
         with col3:
             if score_pct >= 80:
-                grade, color = "優秀 🌟", "#64ffda"
+                grade, color = "優秀", "#166534"
             elif score_pct >= 60:
-                grade, color = "合格 ✅", "#ffd700"
+                grade, color = "合格", "#D97706"
             else:
-                grade, color = "要復習 📚", "#ff6b6b"
-            st.markdown(f'<div class="score-display" style="color:{color};font-size:1.8rem">{grade}</div>', unsafe_allow_html=True)
+                grade, color = "要復習", "#991B1B"
+            st.markdown(f'<div class="score-display" style="color:{color};font-size:1.6rem">{grade}</div>', unsafe_allow_html=True)
             st.markdown('<div class="score-label">評価</div>', unsafe_allow_html=True)
         
         st.divider()
@@ -530,16 +514,16 @@ if st.session_state.quiz_started and st.session_state.questions:
 elif not st.session_state.quiz_started:
     # --- ウェルカム画面 ---
     st.markdown("""
-    <div style="text-align:center; padding: 3rem 0; color: #8892b0;">
-        <div style="font-size: 4rem; margin-bottom: 1rem;">📋</div>
-        <div style="font-size: 1.1rem; margin-bottom: 0.5rem; color: #ccd6f6;">使い方</div>
-        <ol style="text-align: left; display: inline-block; line-height: 2.2; font-size: 0.95rem;">
-            <li>手順書ファイル（docx/pdf）を <strong style="color:#64ffda">アップロード</strong></li>
-            <li>問題数・形式を選んで <strong style="color:#64ffda">「問題を生成する」</strong> を押す</li>
-            <li>問題に答えて理解度を確認！</li>
+    <div style="text-align:center; padding: 3rem 0; color: #6B7280;">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
+        <div style="font-size: 1.05rem; margin-bottom: 0.5rem; color: #1A1A1A; font-weight: 500;">使い方</div>
+        <ol style="text-align: left; display: inline-block; line-height: 2.2; font-size: 0.9rem; color: #374151;">
+            <li>手順書ファイル（docx/pdf）を <strong style="color:#D97706">アップロード</strong></li>
+            <li>問題数・形式を選んで <strong style="color:#D97706">「問題を生成する」</strong> を押す</li>
+            <li>問題に答えて理解度を確認</li>
         </ol>
         <br>
-        <div style="font-size: 0.8rem; color: #4a5568;">
+        <div style="font-size: 0.8rem; color: #9CA3AF;">
             APIキーは .env.local ファイルに ANTHROPIC_API_KEY として設定してください
         </div>
     </div>
