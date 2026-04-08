@@ -13,19 +13,19 @@ except ImportError:
 
 from langchain_community.document_loaders import Docx2txtLoader
 from langchain_core.documents import Document
-from google import genai
+# from google import genai  # Gemini一時無効化
 import anthropic
 import PyPDF2
 from dotenv import load_dotenv
 
 # --- 設定 ---
 DATA_FOLDER = "./data"
-GEMINI_MODEL = "gemini-2.5-flash"
-ANTHROPIC_MODEL = "claude-haiku-3-5"
+# GEMINI_MODEL = "gemini-2.5-flash"  # Gemini一時無効化
+ANTHROPIC_MODEL = "claude-haiku-4-5"
 
 # --- .env.local からAPIキー読み込み ---
 load_dotenv(".env.local")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")  # Gemini一時無効化
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
 # --- 画面設定 ---
@@ -274,20 +274,20 @@ def generate_quiz(doc_text: str, num_questions: int, question_type: str) -> tupl
     """
     prompt = _build_prompt(doc_text, num_questions, question_type)
 
-    # 1. Gemini APIを試行
-    if GEMINI_API_KEY:
-        try:
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            response = client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=prompt
-            )
-            text = response.text
-            return _parse_quiz_json(text), "gemini"
-        except Exception:
-            pass  # Claudeにフォールバック
+    # # 1. Gemini APIを試行（一時無効化）
+    # if GEMINI_API_KEY:
+    #     try:
+    #         client = genai.Client(api_key=GEMINI_API_KEY)
+    #         response = client.models.generate_content(
+    #             model=GEMINI_MODEL,
+    #             contents=prompt
+    #         )
+    #         text = response.text
+    #         return _parse_quiz_json(text), "gemini"
+    #     except Exception:
+    #         pass  # Claudeにフォールバック
 
-    # 2. Claude APIにフォールバック
+    # 2. Claude API
     if ANTHROPIC_API_KEY:
         client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
         message = client.messages.create(
@@ -298,7 +298,7 @@ def generate_quiz(doc_text: str, num_questions: int, question_type: str) -> tupl
         text = message.content[0].text
         return _parse_quiz_json(text), "claude"
 
-    raise RuntimeError(".env.local に GEMINI_API_KEY または ANTHROPIC_API_KEY を設定してください。")
+    raise RuntimeError(".env.local に ANTHROPIC_API_KEY を設定してください。")
 
 
 
@@ -375,8 +375,8 @@ st.markdown('<div class="sub-title">手順書から自動生成される理解�
 
 # --- 問題生成 ---
 if generate_btn:
-    if not GEMINI_API_KEY and not ANTHROPIC_API_KEY:
-        st.error("⚠️ .env.local に GEMINI_API_KEY または ANTHROPIC_API_KEY を設定してください。")
+    if not ANTHROPIC_API_KEY:  # Gemini一時無効化のためClaude APIキーのみチェック
+        st.error("⚠️ .env.local に ANTHROPIC_API_KEY を設定してください。")
     elif not os.path.exists(DATA_FOLDER) or not [f for f in os.listdir(DATA_FOLDER) if f.endswith(('.docx', '.pdf'))]:
         st.error("⚠️ サイドバーから手順書ファイルをアップロードしてください")
     elif not st.session_state.selected_files:
